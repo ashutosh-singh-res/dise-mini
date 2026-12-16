@@ -46,3 +46,45 @@ def classify_coin_machine_region(lower, upper):
         return "CLOSED_F"
 
     return "OPEN"
+
+
+def classify_coin_machine_values(values):
+    """
+    Classify a finite set of integer inputs using Z3.
+    """
+
+    if not values:
+        raise ValueError("Cannot classify an empty region")
+
+    x = z3.Int("x")
+
+    # Encode membership in the region.
+    region = z3.Or(
+        *[x == value for value in values]
+    )
+
+    # Encode the coin_machine correctness property.
+    property_true = z3.Or(
+        z3.And(x >= 10, x < 100),
+        z3.And(x >= 100, x % 1000 == 0)
+    )
+
+    solver = z3.Solver()
+
+    # Check whether a counterexample exists.
+    solver.add(region, z3.Not(property_true))
+    has_false = solver.check() == z3.sat
+
+    solver.reset()
+
+    # Check whether a satisfying input exists.
+    solver.add(region, property_true)
+    has_true = solver.check() == z3.sat
+
+    if has_true and not has_false:
+        return "CLOSED_T"
+
+    if has_false and not has_true:
+        return "CLOSED_F"
+
+    return "OPEN"

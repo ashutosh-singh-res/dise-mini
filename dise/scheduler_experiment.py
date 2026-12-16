@@ -10,17 +10,18 @@ from dise.predicate_regions import (
 
 from dise.scheduler import choose_scheduled_action
 
+from dise.symbolic import classify_coin_machine_values
+
 def coin_property(x):
     return (10 <= x < 100) or (x % 1000 == 0)
 
 
 def classify_region(region):
-    """Teaching implementation using exhaustive classification."""
-    outcomes = {coin_property(x) for x in region.values}
+    result = classify_coin_machine_values(region.values)
 
-    if outcomes == {True}:
+    if result == "CLOSED_T":
         region.status = RegionStatus.CLOSED_T
-    elif outcomes == {False}:
+    elif result == "CLOSED_F":
         region.status = RegionStatus.CLOSED_F
     else:
         region.status = RegionStatus.OPEN
