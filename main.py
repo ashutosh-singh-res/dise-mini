@@ -1,21 +1,38 @@
 
-from dise.adaptive_estimator import adaptive_dise_estimate
+from dise.scheduler_experiment import run_experiment
+
+
+def display_result(result):
+    print(f"\nStrategy: {result['strategy']}")
+    print(f"Scheduler action: {result['action']}")
+    print(f"Estimate: {result['estimate']:.8f}")
+
+    print(
+        "95% confidence interval: "
+        f"[{result['lower_bound']:.8f}, "
+        f"{result['upper_bound']:.8f}]"
+    )
+
+    print(f"Samples used: {result['sample_count']}")
+    print(f"Successful samples: {result['success_count']}")
+
+    print("\nFrontier:")
+
+    for region in result["regions"]:
+        print(
+            f"Size: {region['size']:5d}, "
+            f"Status: {region['status']:8s}, "
+            f"Mass: {region['mass']:.6f}, "
+            f"Contribution: {region['contribution']:.6f}"
+        )
 
 
 def main():
-    estimate, results = adaptive_dise_estimate()
+    refinement_result = run_experiment("refine")
+    sampling_result = run_experiment("sample")
 
-    print("Adaptive DiSE-inspired estimate:", estimate)
-
-    print("\nFinal frontier:")
-
-    for result in results:
-        print(
-            f"Size: {result['size']}, "
-            f"Status: {result['status']}, "
-            f"Mass: {result['mass']:.6f}, "
-            f"Contribution: {result['contribution']:.6f}"
-        )
+    display_result(refinement_result)
+    display_result(sampling_result)
 
 
 if __name__ == "__main__":
