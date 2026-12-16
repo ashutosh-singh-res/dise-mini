@@ -1,0 +1,118 @@
+from dataclasses import dataclass
+import z3
+
+
+
+@dataclass
+class SymbolicRegion:
+    lower: int
+    upper: int
+    extra_constraint: object = None
+
+    @property
+    def constraint(self):
+        x = z3.Int("x")
+
+        interval_constraint = z3.And(
+            x >= self.lower,
+            x <= self.upper
+        )
+
+        if self.extra_constraint is None:
+            return interval_constraint
+
+        return z3.And(
+            interval_constraint,
+            self.extra_constraint
+        )
+
+    @property
+    def size(self):
+        x = z3.Int("x")
+
+        return sum(
+            z3.is_true(
+                z3.simplify(
+                    z3.substitute(
+                        self.constraint,
+                        (x, z3.IntVal(value))
+                    )
+                )
+            )
+            for value in range(self.lower, self.upper + 1)
+        )
+
+    def mass(self, domain_size):
+        return self.size / domain_size
+
+    def split_at(self, boundary):
+        if boundary <= self.lower or boundary > self.upper:
+            raise ValueError("Boundary must lie inside the region")
+
+        left_region = SymbolicRegion(
+            self.lower,
+            boundary - 1,
+            self.extra_constraint
+        )
+
+        right_region = SymbolicRegion(
+            boundary,
+            self.upper,
+            self.extra_constraint
+        )
+
+        return left_region, right_region
+    def split_by_constraint(self, predicate):
+        true_region = SymbolicRegion(
+            self.lower,
+            self.upper,
+            z3.And(
+                self.extra_constraint if self.extra_constraint is not None else True,
+                predicate
+            )
+        )
+
+        false_region = SymbolicRegion(
+            self.lower,
+            self.upper,
+            z3.And(
+                self.extra_constraint if self.extra_constraint is not None else True,
+                z3.Not(predicate)
+            )
+        )
+
+        return true_region, false_region
+
+
+@dataclass
+class SymbolicFrontier:
+    regions: list
+
+    def split_region(self, region, boundary):
+        if region not in self.regions:
+            raise ValueError("Region not found in frontier")
+
+        left_region, right_region = region.split_at(boundary)
+
+        self.regions.remove(region)
+        self.regions.extend([left_region, right_region])
+
+        return left_region, right_region
+
+    def split_region_by_constraint(self, region, predicate):
+        if region not in self.regions:
+            raise ValueError("Region not found in frontier")
+
+        true_region, false_region = region.split_by_constraint(predicate)
+
+        self.regions.remove(region)
+
+        if true_region.size > 0:
+            self.regions.append(true_region)
+
+        if false_region.size > 0:
+            self.regions.append(false_region)
+
+        return true_region, false_region
+
+

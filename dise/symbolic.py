@@ -1,6 +1,8 @@
 
 import z3
 
+from dise.symbolic_regions import SymbolicRegion
+from dise.predicate_regions import RegionStatus
 
 def classify_coin_machine_region(lower, upper):
     """
@@ -88,3 +90,31 @@ def classify_coin_machine_values(values):
         return "CLOSED_F"
 
     return "OPEN"
+
+def classify_symbolic_region(region):
+    x = z3.Int("x")
+
+    property_true = z3.Or(
+        z3.And(x >= 10, x < 100),
+        z3.And(x >= 100, x % 1000 == 0)
+    )
+
+    solver = z3.Solver()
+
+    # Check whether a counterexample exists.
+    solver.add(region.constraint, z3.Not(property_true))
+    has_false = solver.check() == z3.sat
+
+    solver.reset()
+
+    # Check whether a satisfying input exists.
+    solver.add(region.constraint, property_true)
+    has_true = solver.check() == z3.sat
+
+    if has_true and not has_false:
+        return RegionStatus.CLOSED_T
+
+    if has_false and not has_true:
+        return RegionStatus.CLOSED_F
+
+    return RegionStatus.OPEN
