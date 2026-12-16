@@ -8,7 +8,7 @@ The project estimates the reliability of a program over a finite, uniformly dist
 
 ## 1. Problem Definition
 
-Consider a program \(P\), an input domain \(D\), and a Boolean correctness property \(\phi\).
+Consider a program \(P\), an input domain \(D\), and a Boolean correctness property \($\phi$\).
 
 We want to estimate:
 
