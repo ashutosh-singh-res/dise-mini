@@ -139,3 +139,77 @@ def test_frontier_split_by_constraint():
     assert len(frontier.regions) == 2
 
     assert true_region.size + false_region.size == region.size
+
+def test_invalid_symbolic_region():
+    with pytest.raises(ValueError):
+        SymbolicRegion(100, 1)
+
+
+def test_symbolic_region_values():
+    region = SymbolicRegion(10, 15)
+
+    assert region.values == (10, 11, 12, 13, 14, 15)
+
+
+def test_constrained_symbolic_region_values():
+    x = z3.Int("x")
+    region = SymbolicRegion(
+        100, 9999,
+        extra_constraint=(x % 1000 == 0)
+    )
+
+    assert region.values == (
+        1000, 2000, 3000, 4000, 5000,
+        6000, 7000, 8000, 9000
+    )
+
+
+def test_empty_constrained_region():
+    x = z3.Int("x")
+    region = SymbolicRegion(
+        101, 999,
+        extra_constraint=(x % 1000 == 0)
+    )
+
+    assert region.values == ()
+    assert region.size == 0
+
+
+def test_symbolic_split_preserves_constraint():
+    x = z3.Int("x")
+    region = SymbolicRegion(
+        100, 9999,
+        extra_constraint=(x % 1000 == 0)
+    )
+
+    left, right = region.split_at(5000)
+
+    assert left.values == (1000, 2000, 3000, 4000)
+    assert right.values == (5000, 6000, 7000, 8000, 9000)
+
+    assert left.size + right.size == region.size
+
+
+def test_symbolic_constraint_split_is_disjoint():
+    x = z3.Int("x")
+    region = SymbolicRegion(100, 9999)
+
+    true_region, false_region = region.split_by_constraint(
+        x % 1000 == 0
+    )
+
+    assert set(true_region.values).isdisjoint(
+        set(false_region.values)
+    )
+
+    assert (
+        set(true_region.values) | set(false_region.values)
+        == set(region.values)
+    )
+
+
+def test_symbolic_region_mass_rejects_invalid_domain():
+    region = SymbolicRegion(1, 10)
+
+    with pytest.raises(ValueError):
+        region.mass(0)

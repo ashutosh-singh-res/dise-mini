@@ -2,7 +2,7 @@
 import z3
 
 from dise.symbolic_regions import SymbolicRegion
-from dise.predicate_regions import RegionStatus
+from dise.regions import RegionStatus
 
 def classify_coin_machine_region(lower, upper):
     """
@@ -112,9 +112,12 @@ def classify_symbolic_region(region):
     has_true = solver.check() == z3.sat
 
     if has_true and not has_false:
-        return RegionStatus.CLOSED_T
+        region.status = RegionStatus.CLOSED_T
 
-    if has_false and not has_true:
-        return RegionStatus.CLOSED_F
+    elif has_false and not has_true:
+        region.status = RegionStatus.CLOSED_F
 
-    return RegionStatus.OPEN
+    else:
+        region.status = RegionStatus.OPEN
+
+    return region.status

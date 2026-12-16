@@ -1,12 +1,6 @@
-
 from dataclasses import dataclass, field
-from enum import Enum
 
-
-class RegionStatus(Enum):
-    OPEN = "OPEN"
-    CLOSED_T = "CLOSED_T"
-    CLOSED_F = "CLOSED_F"
+from dise.regions import RegionStatus
 
 
 @dataclass
@@ -19,6 +13,9 @@ class PredicateRegion:
         return len(self.values)
 
     def mass(self, domain_size):
+        if domain_size <= 0:
+            raise ValueError("domain_size must be positive")
+
         return self.size / domain_size
 
     def split(self, predicate):

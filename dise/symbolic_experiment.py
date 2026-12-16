@@ -1,10 +1,12 @@
 import numpy as np
+
 import z3
-from dise.confidence import hoeffding_radius
+
 from dise.symbolic_regions import SymbolicRegion, SymbolicFrontier
 from dise.symbolic import classify_symbolic_region
 from dise.predicate_regions import RegionStatus
 from dise.scheduler import choose_scheduled_action
+from dise.confidence import hoeffding_radius
 
 
 DOMAIN_SIZE = 9999
@@ -15,40 +17,21 @@ def coin_property(value):
     return (10 <= value < 100) or (value % 1000 == 0)
 
 
-def enumerate_region_values(region):
-    """Return all integers satisfying the symbolic region constraint."""
-    x = z3.Int("x")
-    values = []
-
-    for value in range(region.lower, region.upper + 1):
-        constraint = z3.simplify(
-            z3.substitute(
-                region.constraint,
-                (x, z3.IntVal(value))
-            )
-        )
-
-        if z3.is_true(constraint):
-            values.append(value)
-
-    return values
-
-
 def classify_region(region):
-    """Classify a symbolic region."""
+    """Classify a symbolic region and update its status."""
     return classify_symbolic_region(region)
 
 
 def split_and_classify(frontier, region, boundary):
-    """Split an interval region and classify both resulting regions."""
+    """Split an interval region and classify both children."""
     left_region, right_region = frontier.split_region(
         region, boundary
     )
 
-    return (
-        (left_region, classify_region(left_region)),
-        (right_region, classify_region(right_region))
-    )
+    classify_region(left_region)
+    classify_region(right_region)
+
+    return left_region, right_region
 
 
 def split_by_predicate_and_classify(frontier, region, predicate):
@@ -57,10 +40,10 @@ def split_by_predicate_and_classify(frontier, region, predicate):
         region, predicate
     )
 
-    return (
-        (true_region, classify_region(true_region)),
-        (false_region, classify_region(false_region))
-    )
+    classify_region(true_region)
+    classify_region(false_region)
+
+    return true_region, false_region
 
 
 def run_experiment(max_refinements, num_samples=100_000,
@@ -81,10 +64,9 @@ def run_experiment(max_refinements, num_samples=100_000,
     initial_region = SymbolicRegion(1, DOMAIN_SIZE)
     frontier = SymbolicFrontier([initial_region])
 
-    statuses = {id(initial_region): RegionStatus.OPEN}
-    refinements_used = 0
+    classify_region(initial_region)
 
-    # The first candidate for refinement is the entire domain.
+    refinements_used = 0
     current_region = initial_region
 
     # Refinement 1: split at 10.
@@ -95,17 +77,12 @@ def run_experiment(max_refinements, num_samples=100_000,
     )
 
     if action == "REFINE":
-        left, right = split_and_classify(
+        _, current_region = split_and_classify(
             frontier, current_region, 10
         )
-
-        statuses[id(left[0])] = left[1]
-        statuses[id(right[0])] = right[1]
-
-        current_region = right[0]
         refinements_used += 1
 
-    # Refinement 2: split the remaining region at 100.
+    # Refinement 2: split at 100.
     if action == "REFINE":
         action = choose_scheduled_action(
             refinements_used,
@@ -114,14 +91,9 @@ def run_experiment(max_refinements, num_samples=100_000,
         )
 
         if action == "REFINE":
-            left, right = split_and_classify(
+            _, current_region = split_and_classify(
                 frontier, current_region, 100
             )
-
-            statuses[id(left[0])] = left[1]
-            statuses[id(right[0])] = right[1]
-
-            current_region = right[0]
             refinements_used += 1
 
     # Refinement 3: split using the modulo predicate.
@@ -135,35 +107,30 @@ def run_experiment(max_refinements, num_samples=100_000,
         if action == "REFINE":
             x = z3.Int("x")
 
-            true_region, false_region = split_by_predicate_and_classify(
+            split_by_predicate_and_classify(
                 frontier,
                 current_region,
                 x % 1000 == 0
             )
 
-            statuses[id(true_region[0])] = true_region[1]
-            statuses[id(false_region[0])] = false_region[1]
-
             refinements_used += 1
 
-    # Collect all unresolved regions.
+    # Collect unresolved regions.
     open_regions = [
-        region
-        for region in frontier.regions
-        if statuses[id(region)] == RegionStatus.OPEN
+        region for region in frontier.regions
+        if region.status == RegionStatus.OPEN
     ]
 
-    # Sample every unresolved region.
+    # Allocate the failure probability across open regions.
+    sample_results = {}
     sample_count = 0
     success_count = 0
-    sample_results = {}
 
-    # Allocate the total failure probability across open regions.
     if open_regions:
         delta_per_region = delta / len(open_regions)
 
         for region in open_regions:
-            available_values = enumerate_region_values(region)
+            available_values = region.values
 
             if not available_values:
                 raise ValueError("Cannot sample an empty open region")
@@ -180,20 +147,20 @@ def run_experiment(max_refinements, num_samples=100_000,
 
             conditional_estimate = successes / num_samples
 
-            conditional_radius = hoeffding_radius(
+            radius = hoeffding_radius(
                 num_samples,
                 delta_per_region
             )
 
             sample_results[id(region)] = {
                 "estimate": conditional_estimate,
-                "radius": conditional_radius
+                "radius": radius
             }
 
             sample_count += num_samples
             success_count += successes
 
-    # Combine the classified and sampled region contributions.
+    # Combine region contributions.
     estimate = 0.0
     lower_bound = 0.0
     upper_bound = 0.0
@@ -201,15 +168,14 @@ def run_experiment(max_refinements, num_samples=100_000,
     region_results = []
 
     for region in frontier.regions:
-        status = statuses[id(region)]
         region_mass = region.mass(DOMAIN_SIZE)
 
-        if status == RegionStatus.CLOSED_T:
+        if region.status == RegionStatus.CLOSED_T:
             contribution = region_mass
             lower_contribution = region_mass
             upper_contribution = region_mass
 
-        elif status == RegionStatus.CLOSED_F:
+        elif region.status == RegionStatus.CLOSED_F:
             contribution = 0.0
             lower_contribution = 0.0
             upper_contribution = 0.0
@@ -218,18 +184,16 @@ def run_experiment(max_refinements, num_samples=100_000,
             result = sample_results[id(region)]
 
             conditional_estimate = result["estimate"]
-            conditional_radius = result["radius"]
+            radius = result["radius"]
 
             contribution = region_mass * conditional_estimate
 
             lower_contribution = region_mass * max(
-                0.0,
-                conditional_estimate - conditional_radius
+                0.0, conditional_estimate - radius
             )
 
             upper_contribution = region_mass * min(
-                1.0,
-                conditional_estimate + conditional_radius
+                1.0, conditional_estimate + radius
             )
 
         estimate += contribution
@@ -238,7 +202,7 @@ def run_experiment(max_refinements, num_samples=100_000,
 
         region_results.append({
             "size": region.size,
-            "status": status.value,
+            "status": region.status.value,
             "mass": region_mass,
             "contribution": contribution
         })

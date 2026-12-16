@@ -1,6 +1,8 @@
 from dataclasses import dataclass
+
 import z3
 
+from dise.regions import RegionStatus
 
 
 @dataclass
@@ -8,6 +10,11 @@ class SymbolicRegion:
     lower: int
     upper: int
     extra_constraint: object = None
+    status: RegionStatus = RegionStatus.OPEN
+
+    def __post_init__(self):
+        if self.lower > self.upper:
+            raise ValueError("Invalid region: lower > upper")
 
     @property
     def constraint(self):
@@ -27,22 +34,30 @@ class SymbolicRegion:
         )
 
     @property
-    def size(self):
+    def values(self):
+        """Enumerate integers satisfying the region constraint."""
         x = z3.Int("x")
+        satisfying_values = []
 
-        return sum(
-            z3.is_true(
-                z3.simplify(
-                    z3.substitute(
-                        self.constraint,
-                        (x, z3.IntVal(value))
-                    )
-                )
+        for value in range(self.lower, self.upper + 1):
+            substituted = z3.substitute(
+                self.constraint,
+                (x, z3.IntVal(value))
             )
-            for value in range(self.lower, self.upper + 1)
-        )
+
+            if z3.is_true(z3.simplify(substituted)):
+                satisfying_values.append(value)
+
+        return tuple(satisfying_values)
+
+    @property
+    def size(self):
+        return len(self.values)
 
     def mass(self, domain_size):
+        if domain_size <= 0:
+            raise ValueError("domain_size must be positive")
+
         return self.size / domain_size
 
     def split_at(self, boundary):
@@ -62,23 +77,24 @@ class SymbolicRegion:
         )
 
         return left_region, right_region
+
     def split_by_constraint(self, predicate):
+        existing_constraint = (
+            self.extra_constraint
+            if self.extra_constraint is not None
+            else True
+        )
+
         true_region = SymbolicRegion(
             self.lower,
             self.upper,
-            z3.And(
-                self.extra_constraint if self.extra_constraint is not None else True,
-                predicate
-            )
+            z3.And(existing_constraint, predicate)
         )
 
         false_region = SymbolicRegion(
             self.lower,
             self.upper,
-            z3.And(
-                self.extra_constraint if self.extra_constraint is not None else True,
-                z3.Not(predicate)
-            )
+            z3.And(existing_constraint, z3.Not(predicate))
         )
 
         return true_region, false_region
@@ -114,5 +130,3 @@ class SymbolicFrontier:
             self.regions.append(false_region)
 
         return true_region, false_region
-
-
