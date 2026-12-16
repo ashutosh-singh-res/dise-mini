@@ -12,24 +12,24 @@ Consider a program \(P\), an input domain \(D\), and a Boolean correctness prope
 
 We want to estimate:
 
-\[
+$$
 \mu = \Pr_{X \sim D}[\phi(P(X))=1].
-\]
+$$
 
 In this project, the input domain is:
 
-\[
+$$
 D = \{1,2,\ldots,9999\}.
-\]
+$$
 
 The example program is a simple coin machine. Its correctness property is true when the program returns 1.
 
 The exact reliability is:
 
-\[
+$$
 \mu = \frac{99}{9999}
 \approx 0.00990099.
-\]
+$$
 
 ## 2. Main Ideas
 
@@ -141,9 +141,9 @@ The refinement budget is set to 3.
 
 The remaining open region is split using the predicate:
 
-\[
+$$
 x \bmod 1000 = 0.
-\]
+$$
 
 All resulting regions can then be classified symbolically. No sampling is required, and the estimator returns the exact reliability for this example.
 
