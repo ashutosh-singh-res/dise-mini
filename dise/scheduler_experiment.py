@@ -8,6 +8,7 @@ from dise.predicate_regions import (
     RegionStatus,
 )
 
+from dise.scheduler import choose_scheduled_action
 
 def coin_property(x):
     return (10 <= x < 100) or (x % 1000 == 0)
@@ -38,7 +39,7 @@ def split_and_classify(frontier, region, predicate):
     return true_region, false_region
 
 
-def run_experiment(strategy, num_samples=100_000, delta=0.05):
+def run_experiment(max_refinements, num_samples=100_000, delta=0.05):
     lower, upper = 1, 9999
     domain_size = upper - lower + 1
 
@@ -62,15 +63,16 @@ def run_experiment(strategy, num_samples=100_000, delta=0.05):
     conditional_estimate = 0.0
     radius = 0.0
 
-    # The scheduler chooses between two actions.
-    if strategy == "refine":
-        action = "REFINE"
+    
+    # Ask the scheduler to choose the next action.
+    refinements_used = 2
+    has_predicate = True
 
-    elif strategy == "sample":
-        action = "SAMPLE"
-
-    else:
-        raise ValueError("strategy must be 'refine' or 'sample'")
+    action = choose_scheduled_action(
+        refinements_used,
+        max_refinements,
+        has_predicate,
+    )
 
     if action == "REFINE":
         # Split on the modulo branch predicate.
@@ -133,7 +135,7 @@ def run_experiment(strategy, num_samples=100_000, delta=0.05):
     upper_bound = min(1.0, estimate + total_radius)
 
     return {
-        "strategy": strategy,
+        "max_refinements": max_refinements,
         "action": action,
         "estimate": estimate,
         "lower_bound": lower_bound,

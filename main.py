@@ -1,9 +1,8 @@
-
 from dise.scheduler_experiment import run_experiment
 
 
 def display_result(result):
-    print(f"\nStrategy: {result['strategy']}")
+    print(f"\nMaximum refinements: {result['max_refinements']}")
     print(f"Scheduler action: {result['action']}")
     print(f"Estimate: {result['estimate']:.8f}")
 
@@ -28,11 +27,11 @@ def display_result(result):
 
 
 def main():
-    refinement_result = run_experiment("refine")
-    sampling_result = run_experiment("sample")
+    sampling_result = run_experiment(max_refinements=2)
+    refinement_result = run_experiment(max_refinements=3)
 
-    display_result(refinement_result)
     display_result(sampling_result)
+    display_result(refinement_result)
 
 
 if __name__ == "__main__":

@@ -26,3 +26,19 @@ def test_region_is_refined_after_sample_limit():
         region,
         sample_count=1000
     ) == "REFINE"
+
+
+
+from dise.scheduler import choose_scheduled_action
+
+
+def test_refine_when_budget_is_available():
+    assert choose_scheduled_action(0, 2, True) == "REFINE"
+
+
+def test_sample_when_refinement_budget_is_exhausted():
+    assert choose_scheduled_action(2, 2, True) == "SAMPLE"
+
+
+def test_sample_when_no_predicate_is_available():
+    assert choose_scheduled_action(0, 2, False) == "SAMPLE"

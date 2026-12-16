@@ -34,3 +34,15 @@ def choose_action(
         return "SAMPLE"
 
     return "REFINE"
+
+
+
+def choose_scheduled_action(
+    refinements_used,
+    max_refinements,
+    has_predicate,
+):
+    if has_predicate and refinements_used < max_refinements:
+        return "REFINE"
+
+    return "SAMPLE"
